@@ -80,7 +80,7 @@ def check_gpu_arch_compat(torch_info):
         if not arch_list:
             return results
 
-        # Parse arch_list into a set of (major, minor) tuples for membership checks.
+        # Parse arch_list into a set of (major, minor) tuples.
         # sm_90a and similar suffixed entries are skipped — they represent PTX variants,
         # not distinct compute capabilities.
         supported_caps = set()
@@ -111,11 +111,14 @@ def check_gpu_arch_compat(torch_info):
             except Exception:
                 continue
 
-            # Membership check: the GPU is compatible if and only if its exact
-            # compute capability appears in get_arch_list(). No ceiling comparison —
-            # the old ceiling logic incorrectly blocked Ada (sm_89) on cu124 builds
-            # whose list ends at sm_90.
-            compatible = cap in supported_caps
+            # Compatibility rule: a GPU passes if the build contains any target with
+            # the same major version and a minor version <= the GPU's minor version.
+            # This handles cases like sm_89 (RTX 4090) passing on a build whose list
+            # goes sm_86 -> sm_90 with no sm_89 entry.
+            compatible = any(
+                major == cap[0] and minor <= cap[1]
+                for major, minor in supported_caps
+            )
 
             if not compatible:
                 results.append({

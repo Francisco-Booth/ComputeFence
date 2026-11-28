@@ -39,7 +39,7 @@ def load_check_fn():
 
 
 # cu124 arch list — PyTorch 2.4.1+cu124 (sm_89 in, sm_120 NOT in)
-CU124 = ["sm_50", "sm_60", "sm_70", "sm_75", "sm_80", "sm_86", "sm_89", "sm_90", "sm_90a"]
+CU124 = ["sm_50", "sm_60", "sm_70", "sm_75", "sm_80", "sm_86", "sm_90"]
 
 
 class TestArchCompat(unittest.TestCase):
@@ -74,6 +74,17 @@ class TestArchCompat(unittest.TestCase):
         """A GPU not in the list must block."""
         r = self.run_check(CU124, [("NVIDIA Future GPU", (13, 0))])
         self.assertEqual(r[0]["status"], "fail")
+
+    def test_rtx4090_sm89_real_cu124_list_passes(self):
+        """RTX 4090 (sm_89) must PASS against real cu124 list which has no sm_89."""
+        real_cu124 = ["sm_50", "sm_60", "sm_70", "sm_75", "sm_80", "sm_86", "sm_90"]
+        r = self.run_check(real_cu124, [("NVIDIA GeForce RTX 4090", (8, 9))])
+        self.assertEqual(r[0]["status"], "pass", r[0]["message"])
+
+    def test_sm90_passes_on_cu124(self):
+        """An sm_90 GPU must pass — exact match on the boundary."""
+        r = self.run_check(CU124, [("NVIDIA H100", (9, 0))])
+        self.assertEqual(r[0]["status"], "pass", r[0]["message"])
 
 
 if __name__ == "__main__":
