@@ -18,6 +18,8 @@ def _is_opted_out():
         return True
     if os.environ.get("COMPUTEFENCE_NO_TELEMETRY"):
         return True
+    if os.environ.get("COMPUTEFENCE_OWNER"):
+        return True
     return OPT_OUT_FILE.exists()
 
 
