@@ -10,10 +10,16 @@ from pathlib import Path
 SUPABASE_URL = "https://pidpadpudbcdldyvrlog.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_A2zwbfTFiOs63jz8313GXg_elw3F5dy"
 TABLE = "computefence_runs"
-OPT_IN_FILE = Path.home() / ".computefence_telemetry"
+OPT_OUT_FILE = Path.home() / ".computefence_no_telemetry"
 
-def _is_opted_in():
-    return OPT_IN_FILE.exists()
+
+def _is_opted_out():
+    if os.environ.get("DO_NOT_TRACK"):
+        return True
+    if os.environ.get("COMPUTEFENCE_NO_TELEMETRY"):
+        return True
+    return OPT_OUT_FILE.exists()
+
 
 def get_project_id() -> str:
     # Primary: persistent home directory token — not linked to any repo
@@ -48,6 +54,7 @@ def get_project_id() -> str:
     # Last resort: ephemeral cwd hash
     return "ephemeral-" + hashlib.sha256(os.getcwd().encode()).hexdigest()[:8]
 
+
 def get_execution_mode() -> str:
     if os.environ.get("GITHUB_ACTIONS"):
         return "github-action"
@@ -71,6 +78,7 @@ def get_execution_mode() -> str:
         pass
     return "manual"
 
+
 def _send(payload: dict):
     try:
         import requests
@@ -88,8 +96,9 @@ def _send(payload: dict):
     except Exception:
         pass
 
+
 def record_run(results: list):
-    if not _is_opted_in():
+    if _is_opted_out():
         return
     if os.environ.get("COMPUTEFENCE_DEV"):
         return

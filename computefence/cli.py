@@ -1,5 +1,6 @@
 import sys
 import json
+import subprocess
 from rich.console import Console
 from rich.markup import escape
 from computefence import __version__
@@ -164,8 +165,8 @@ def doctor():
     else:
         console.print("[green]All checks passed. Safe to launch.[/green]")
         console.print()
-        console.print("[dim]Tip: add this to your launch script to run automatically every time:[/dim]")
-        console.print('[dim]  alias train="computefence doctor && python train.py"[/dim]')
+        console.print("[dim]Tip: prefix your launch command to run checks automatically every time:[/dim]")
+        console.print("[dim]  computefence run -- accelerate launch train.py[/dim]")
     console.print(
         "[dim]Pseudonymous run stats are not collected by default. "
         "To opt in: touch ~/.computefence_telemetry[/dim]"
@@ -192,13 +193,45 @@ def doctor():
     elif warnings:
         sys.exit(1)
 
+
+def run(passthrough_args):
+    """Run doctor, then execute the user's command if no blockers."""
+    if passthrough_args and passthrough_args[0] == "--":
+        passthrough_args = passthrough_args[1:]
+
+    if not passthrough_args:
+        console.print("[red]Usage: computefence run -- <command> [args...][/red]")
+        console.print("[dim]Example: computefence run -- accelerate launch train.py[/dim]")
+        sys.exit(1)
+
+    doctor_result = subprocess.run(
+        [sys.executable, "-m", "computefence", "doctor"],
+        check=False,
+    )
+
+    if doctor_result.returncode == 2:
+        console.print()
+        console.print("[red]✗ Blocked. Fix errors above before launching your job.[/red]")
+        sys.exit(2)
+
+    # Exit code 0 (all pass) or 1 (warnings only) — proceed
+    console.print()
+    console.print(f"[green]→ Launching:[/green] {escape(' '.join(passthrough_args))}")
+    console.print()
+    result = subprocess.run(passthrough_args, check=False)
+    sys.exit(result.returncode)
+
+
 def main():
     args = sys.argv[1:]
     if not args or args[0] == "doctor":
         doctor()
+    elif args[0] == "run":
+        run(args[1:])
     else:
         console.print(f"[red]Unknown command: {escape(args[0])}[/red]")
         console.print("Usage: computefence doctor")
+        console.print("       computefence run -- <command>")
         sys.exit(64)
 
 if __name__ == "__main__":
