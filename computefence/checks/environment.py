@@ -130,6 +130,8 @@ def check_gpu_arch_compat(torch_info):
                         f"(supported by this build: {supported_str})"
                     ),
                     "fix": (
+                        f"pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128"
+                        if cap[0] == 12 else
                         f"Install a PyTorch build that supports sm_{cap[0]}{cap[1]}: "
                         f"see https://pytorch.org/get-started/locally/"
                     ),

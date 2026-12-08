@@ -16,8 +16,21 @@ def check_storage():
     hf_home = os.environ.get("HF_HOME")
 
     mounted_volumes = []
+    try:
+        root_dev = Path('/').stat().st_dev
+    except OSError:
+        root_dev = None
     for path in MOUNT_CANDIDATES:
-        if Path(path).exists():
+        p = Path(path)
+        if not p.exists():
+            continue
+        try:
+            dev = p.stat().st_dev
+        except OSError:
+            continue
+        # Only treat as a real network volume if it is on a different
+        # device from the root filesystem or is a true mount point.
+        if (root_dev is not None and dev != root_dev) or os.path.ismount(path):
             mounted_volumes.append(path)
 
     if hf_home is None:
