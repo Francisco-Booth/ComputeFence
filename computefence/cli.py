@@ -1,8 +1,11 @@
 import sys
 import json
 import subprocess
+import datetime
+from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
 from computefence import __version__
 from computefence.checks.environment import check_environment
 from computefence.checks.storage import check_disk_headroom, check_output_dir, check_storage
@@ -11,6 +14,30 @@ from computefence.telemetry import record_run
 from computefence.drift import save_env, check_drift
 
 console = Console()
+
+HISTORY_FILE = Path.home() / ".computefence" / "history.json"
+
+
+def _append_history(warnings, blockers, passed):
+    try:
+        HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        history = []
+        if HISTORY_FILE.exists():
+            try:
+                history = json.loads(HISTORY_FILE.read_text())
+            except Exception:
+                history = []
+        history.append({
+            "ts": datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M"),
+            "version": __version__,
+            "passed": passed,
+            "warnings": warnings,
+            "blockers": blockers,
+        })
+        HISTORY_FILE.write_text(json.dumps(history, indent=2))
+    except Exception:
+        pass
+
 
 def print_result(result):
     status = result.get("status")
@@ -92,7 +119,6 @@ def doctor():
     else:
         drift_results = []
 
-    # Apply --skip filter
     if skip_ids:
         all_results = [r for r in all_results if r.get("id") not in skip_ids]
         env_results = [r for r in env_results if r.get("id") not in skip_ids]
@@ -125,6 +151,7 @@ def doctor():
         }
         print(json.dumps(output, indent=2))
         record_run(all_results)
+        _append_history(len(warnings), len(failures), len(passed))
         if failures:
             sys.exit(2)
         elif warnings:
@@ -170,7 +197,7 @@ def doctor():
         console.print("[dim]Tip: prefix your launch command to run checks automatically every time:[/dim]")
         console.print("[dim]  computefence run -- accelerate launch train.py[/dim]")
     console.print(
-        "[dim]Pseudonymous run stats are not collected by default. "
+        "[dim]Pseudonymous run stats collected by default. "
         "To opt out: export DO_NOT_TRACK=1[/dim]"
     )
     console.print()
@@ -189,11 +216,69 @@ def doctor():
             console.print()
 
     record_run(all_results)
+    _append_history(len(warnings), len(failures), len(passed))
 
     if failures:
         sys.exit(2)
     elif warnings:
         sys.exit(1)
+
+
+def report():
+    if not HISTORY_FILE.exists():
+        console.print("[yellow]No run history yet. Run computefence doctor first.[/yellow]")
+        return
+
+    try:
+        history = json.loads(HISTORY_FILE.read_text())
+    except Exception:
+        console.print("[red]Could not read history file.[/red]")
+        return
+
+    if not history:
+        console.print("[yellow]No run history yet.[/yellow]")
+        return
+
+    console.print()
+    console.print("[bold]ComputeFence — Run History[/bold]")
+    console.print("━" * 50)
+    console.print()
+
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("Date (UTC)", style="dim", width=16)
+    table.add_column("Version", width=8)
+    table.add_column("Result", width=10)
+    table.add_column("Passed", justify="right", width=7)
+    table.add_column("Warnings", justify="right", width=9)
+    table.add_column("Blockers", justify="right", width=9)
+
+    for entry in history[-20:]:
+        blockers = entry.get("blockers", 0)
+        warnings = entry.get("warnings", 0)
+        passed = entry.get("passed", 0)
+
+        if blockers > 0:
+            result = "[red]BLOCKED[/red]"
+        elif warnings > 0:
+            result = "[yellow]WARNINGS[/yellow]"
+        else:
+            result = "[green]PASSED[/green]"
+
+        table.add_row(
+            entry.get("ts", ""),
+            entry.get("version", ""),
+            result,
+            str(passed),
+            str(warnings),
+            str(blockers),
+        )
+
+    console.print(table)
+    console.print()
+    total = len(history)
+    blocked = sum(1 for e in history if e.get("blockers", 0) > 0)
+    console.print(f"[dim]{total} total runs · {blocked} blocked before launch · {total - blocked} launched[/dim]")
+    console.print()
 
 
 def run(passthrough_args):
@@ -216,7 +301,6 @@ def run(passthrough_args):
         console.print("[red]✗ Blocked. Fix errors above before launching your job.[/red]")
         sys.exit(2)
 
-    # Exit code 0 (all pass) or 1 (warnings only) — proceed
     console.print()
     console.print(f"[green]→ Launching:[/green] {escape(' '.join(passthrough_args))}")
     console.print()
@@ -230,11 +314,15 @@ def main():
         doctor()
     elif args[0] == "run":
         run(args[1:])
+    elif args[0] == "report":
+        report()
     else:
         console.print(f"[red]Unknown command: {escape(args[0])}[/red]")
         console.print("Usage: computefence doctor")
         console.print("       computefence run -- <command>")
+        console.print("       computefence report")
         sys.exit(64)
 
 if __name__ == "__main__":
     main()
+
