@@ -80,6 +80,18 @@ pip install computefence && computefence doctor || exit 1 && python train.py
 
 ---
 
+## Run history
+
+View a table of all past doctor runs:
+
+```bash
+computefence report
+```
+
+Shows the last 20 runs with date, version, result (PASSED / WARNINGS / BLOCKED), and check counts. Useful for spotting recurring issues across jobs.
+
+---
+
 ## Exit codes
 
 | Code | Meaning |
