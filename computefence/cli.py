@@ -160,8 +160,10 @@ def doctor():
     console.print("━" * 50)
     if failures:
         console.print("[red]" + str(len(failures)) + " error(s) and " + str(len(warnings)) + " warning(s) found. Fix errors before launching.[/red]")
+        console.print("[dim]Found issues? Get help: github.com/Francisco-Booth/ComputeFence/issues or francisco@simabi.com[/dim]")
     elif warnings:
         console.print("[yellow]" + str(len(warnings)) + " warning(s) found. Review before launching.[/yellow]")
+        console.print("[dim]Found issues? Get help: github.com/Francisco-Booth/ComputeFence/issues or francisco@simabi.com[/dim]")
     else:
         console.print("[green]All checks passed. Safe to launch.[/green]")
         console.print()
