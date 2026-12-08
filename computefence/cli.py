@@ -169,7 +169,7 @@ def doctor():
         console.print("[dim]  computefence run -- accelerate launch train.py[/dim]")
     console.print(
         "[dim]Pseudonymous run stats are not collected by default. "
-        "To opt in: touch ~/.computefence_telemetry[/dim]"
+        "To opt out: export DO_NOT_TRACK=1[/dim]"
     )
     console.print()
 
