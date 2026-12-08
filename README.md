@@ -75,7 +75,7 @@ computefence doctor --json
 Add to your pod startup script so it runs automatically before every job:
 
 ```bash
-pip install computefence==0.3.3 && computefence doctor && python train.py
+pip install computefence && computefence doctor || exit 1 && python train.py
 ```
 
 ---
@@ -166,21 +166,13 @@ Pseudonymous run stats are not collected by default. To opt in: touch ~/.compute
 
 ## Telemetry
 
-Opt-in pseudonymous run statistics. Nothing is sent by default.
+Pseudonymous run statistics are collected by default. No personal data, no file paths, no model weights. Fields sent: version, Python version, platform, GPU count, check results.
 
-To opt in:
-
-```bash
-touch ~/.computefence_telemetry
-```
-
-To opt out if previously opted in, or to honour `DO_NOT_TRACK`:
+To opt out:
 
 ```bash
-DO_NOT_TRACK=1 computefence doctor
+export DO_NOT_TRACK=1
 ```
-
-No personal data, no file paths, no model weights. Fields sent: version, Python version, platform, GPU count, check results.
 
 ---
 
