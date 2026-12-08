@@ -103,6 +103,58 @@ Shows the last 20 runs with date, version, result (PASSED / WARNINGS / BLOCKED),
 
 ---
 
+## Scripting and agent use
+
+ComputeFence is designed to be called from scripts, CI pipelines, and coding agents.
+
+**Gate pattern — block a job if checks fail:**
+
+```bash
+computefence doctor || exit 1 && python train.py
+```
+
+Exit code 2 means blockers (do not launch). Exit code 1 means warnings (review before launching). Exit code 0 means all clear.
+
+**Wrapper command — run checks then launch automatically:**
+
+```bash
+computefence run -- python train.py
+```
+
+Runs `computefence doctor` first. If blockers are found, the job never starts.
+
+**JSON output for parsing:**
+
+```bash
+computefence doctor --json
+```
+
+Returns a JSON object with the following fields:
+
+```json
+{
+  "schema_version": "1",
+  "computefence_version": "0.3.15",
+  "summary": {
+    "passed": 1,
+    "warnings": 2,
+    "blockers": 0
+  },
+  "checks": [
+    {
+      "id": "persistent_volume",
+      "status": "warn",
+      "message": "No mounted persistent volumes detected",
+      "remediation": "Mount a network volume at /workspace before launching your job"
+    }
+  ]
+}
+```
+
+`status` is one of `pass`, `warn`, or `fail`. `fail` means a blocker. Tested on RunPod only.
+
+---
+
 ## What It Checks / What It Doesn't
 
 | Checks | Does not check |
